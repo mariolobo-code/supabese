@@ -1,0 +1,102 @@
+-- WARNING: This schema is for context only and is not meant to be run.
+-- Table order and constraints may not be valid for execution.
+
+CREATE TABLE public.testes_tec (
+  id integer GENERATED ALWAYS AS IDENTITY NOT NULL,
+  nome character varying,
+  profissao character varying,
+  convenio character varying,
+  numero_atendimentos numeric,
+  idade numeric,
+  CONSTRAINT testes_tec_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.uso_ia_por_pais (
+  id integer NOT NULL DEFAULT nextval('uso_ia_por_pais_id_seq'::regclass),
+  País text,
+  Usuários de IA (milhões) text,
+  Plataforma Principal text,
+  Consumo de Água (litros/ano) text,
+  Regiões Principais text,
+  Interações/Usuário/Dia text,
+  Características/Soluções text,
+  CONSTRAINT uso_ia_por_pais_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.convenios (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  nome_convenio character varying NOT NULL UNIQUE,
+  registro_ans character varying,
+  cnpj character varying UNIQUE,
+  ativo boolean DEFAULT true,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT convenios_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.profissionais_saude (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  nome character varying NOT NULL,
+  registro_profissional character varying NOT NULL UNIQUE,
+  especialidade character varying DEFAULT 'Clínica Geral'::character varying,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT profissionais_saude_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.pacientes (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  convenio_id uuid,
+  nome character varying NOT NULL,
+  data_nascimento date NOT NULL,
+  cpf character varying UNIQUE,
+  numero_carteira_convenio character varying,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT pacientes_pkey PRIMARY KEY (id),
+  CONSTRAINT pacientes_convenio_id_fkey FOREIGN KEY (convenio_id) REFERENCES public.convenios(id)
+);
+CREATE TABLE public.materias_primas (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  nome character varying NOT NULL UNIQUE,
+  tipo character varying CHECK (tipo::text = ANY (ARRAY['ATIVO'::character varying, 'EXCIPIENTE_BASE'::character varying, 'ADITIVO'::character varying]::text[])),
+  unidade_medida character varying DEFAULT 'g'::character varying,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT materias_primas_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.formulas_supositorio (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  nome_formula character varying NOT NULL UNIQUE,
+  descricao_terapeutica text,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT formulas_supositorio_pkey PRIMARY KEY (id)
+);
+CREATE TABLE public.itens_formula (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  formula_id uuid,
+  materia_prima_id uuid,
+  quantidade_por_unidade numeric NOT NULL,
+  CONSTRAINT itens_formula_pkey PRIMARY KEY (id),
+  CONSTRAINT itens_formula_formula_id_fkey FOREIGN KEY (formula_id) REFERENCES public.formulas_supositorio(id),
+  CONSTRAINT itens_formula_materia_prima_id_fkey FOREIGN KEY (materia_prima_id) REFERENCES public.materias_primas(id)
+);
+CREATE TABLE public.prescricoes (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  paciente_id uuid,
+  profissional_id uuid,
+  convenio_id uuid,
+  data_prescricao date NOT NULL DEFAULT CURRENT_DATE,
+  diagnostico_cid character varying,
+  autorizado_pelo_convenio boolean DEFAULT true,
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT prescricoes_pkey PRIMARY KEY (id),
+  CONSTRAINT prescricoes_paciente_id_fkey FOREIGN KEY (paciente_id) REFERENCES public.pacientes(id),
+  CONSTRAINT prescricoes_profissional_id_fkey FOREIGN KEY (profissional_id) REFERENCES public.profissionais_saude(id),
+  CONSTRAINT prescricoes_convenio_id_fkey FOREIGN KEY (convenio_id) REFERENCES public.convenios(id)
+);
+CREATE TABLE public.ordens_manipulacao_supositorio (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  prescricao_id uuid,
+  formula_id uuid,
+  quantidade_solicitada integer NOT NULL CHECK (quantidade_solicitada > 0),
+  posologia_instrucoes text NOT NULL,
+  lote_producao character varying UNIQUE,
+  status_producao character varying DEFAULT 'AGUARDANDO_AUTORIZACAO'::character varying CHECK (status_producao::text = ANY (ARRAY['AGUARDANDO_AUTORIZACAO'::character varying, 'EM_PREPARO'::character varying, 'PRONTO_ENTREGA'::character varying, 'ENTREGUE'::character varying, 'CANCELADO'::character varying]::text[])),
+  created_at timestamp with time zone NOT NULL DEFAULT timezone('utc'::text, now()),
+  CONSTRAINT ordens_manipulacao_supositorio_pkey PRIMARY KEY (id),
+  CONSTRAINT ordens_manipulacao_supositorio_prescricao_id_fkey FOREIGN KEY (prescricao_id) REFERENCES public.prescricoes(id),
+  CONSTRAINT ordens_manipulacao_supositorio_formula_id_fkey FOREIGN KEY (formula_id) REFERENCES public.formulas_supositorio(id)
+);
